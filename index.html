@@ -1,0 +1,2792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OTP Verification & Main Screen (Mobile Fix) - Full Chat App</title>
+    
+    <script type="module" src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js"></script>
+    <script type="module" src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js"></script>
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+    <style>
+        /* General Setup */
+        :root {
+            --bg-color-main: white;
+            --text-color-main: #333;
+            --bg-color-secondary: #f7f7f7; /* Changed to lighter gray for iOS background */
+            --border-color: #ddd;
+            --blue-main: #66b3ff;
+            --red-main: #ff3b30;
+            --ios-separator: #c7c7cc; /* Standard iOS separator color */
+            --drawer-bg-color: #f7f7f7;
+            --drawer-shadow-color: rgba(0, 0, 0, 0.3);
+        }
+
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            min-height: 100vh; 
+            margin: 0; 
+            overflow-x: hidden; 
+            background: linear-gradient(135deg, #007aff 0%, #34c759 100%);
+            width: 100%;
+            box-sizing: border-box;
+            
+            /* Item 2: Smaller text size (Telegram style) */
+            font-size: 15px; 
+            
+            /* Item 8: Prevent text selection */
+            user-select: none; 
+        }
+        
+        /* Ensure inputs and chat bubbles remain selectable */
+        input, textarea, .message-bubble {
+            user-select: text !important;
+        }
+
+        /* Dark Theme Styles */
+        body.dark-theme {
+            --bg-color-main: #1c1c1e; /* Dark iOS background */
+            --text-color-main: #f0f0f5;
+            --bg-color-secondary: #000000; /* Grouped background */
+            --border-color: #38383a; /* Dark separator */
+            --ios-separator: #38383a;
+            --drawer-bg-color: #2c2c2c;
+            --drawer-shadow-color: rgba(0, 0, 0, 0.7);
+            background: #121212 !important;
+        }
+        .dark-theme .container.full-screen {
+            background: var(--bg-color-main);
+            color: var(--text-color-main);
+        }
+        .dark-theme .header { background-color: #1c1c1e; color: white; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
+        .dark-theme .main-content { background-color: var(--bg-color-main); }
+        .dark-theme .nav-drawer { background-color: var(--drawer-bg-color); color: #f0f0f5; box-shadow: 4px 0 10px var(--drawer-shadow-color); }
+        .dark-theme .drawer-header { background-color: #1f1f1f; border-bottom: 1px solid #444; }
+        .dark-theme .drawer-header .email { color: #aaa; }
+        .dark-theme .nav-item { color: #f0f0f5; }
+        .dark-theme .nav-item:hover { background-color: #3e3e3e; }
+        .dark-theme .slide-content { background: var(--bg-color-main); }
+        .dark-theme .friend-item:hover { background-color: #444; }
+        .dark-theme .friend-name { color: #f0f0f5; }
+        .dark-theme .friend-last-message { color: #aaa; }
+        .dark-theme .search-area input, .dark-theme #myProfileSlide input {
+            background: #444;
+            color: #f0f0f5;
+            border-color: #666;
+        }
+        .dark-theme .search-area input::placeholder, .dark-theme #myProfileSlide input::placeholder {
+            color: #ccc;
+        }
+        .dark-theme .chat-input-bar { background-color: #2c2c2c; border-top: 1px solid #444; box-shadow: 0 -2px 5px rgba(0, 0, 0, 0.2); }
+        .dark-theme .chat-input-bar input { background-color: #444; color: #f0f0f5; border-color: #666; }
+        .dark-theme .message-area { background-color: #1c1c1c; }
+        .dark-theme .message-bubble.received { background-color: rgba(44, 44, 46, 0.6); border: 1px solid rgba(68, 68, 68, 0.4); }
+        .dark-theme .search-result { border-color: var(--blue-main) !important; color: #f0f0f5; }
+        .dark-theme .app-btn.secondary { background-color: #555; color: #f0f0f5; }
+        .dark-theme .app-btn.secondary:hover { background-color: #666; }
+
+        /* ------------------------------------- */
+        /* 1. Glassmorphism Container (Step 1 & 2) */
+        /* ------------------------------------- */
+        .container { 
+            /* Glass Effect Core */
+            background: rgba(255, 255, 255, 0.2); 
+            backdrop-filter: blur(12px) saturate(180%);
+            -webkit-backdrop-filter: blur(12px) saturate(180%);
+            
+            /* Glass Border & Shadow */
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            box-shadow: 
+                0 4px 12px rgba(0, 0, 0, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
+            
+            width: 350px; 
+            padding: 30px; 
+            border-radius: 15px; 
+            text-align: center; 
+            transition: width 0.3s, padding 0.3s;
+            color: white; 
+            max-width: 90%; 
+            visibility: hidden; 
+        }
+        
+        /* Full-screen mode for Step 3 only */
+        .container.full-screen {
+            width: 100vw;
+            max-width: 100vw;
+            min-height: 100vh;
+            padding: 0;
+            border-radius: 0;
+            box-shadow: none;
+            display: flex; 
+            flex-direction: column; 
+            background: var(--bg-color-main); 
+            color: var(--text-color-main); 
+            border: none;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+
+        h2 { color: white; margin-bottom: 20px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
+        .container.full-screen h2 { color: var(--text-color-main); text-shadow: none; } 
+
+        .step { display: none; }
+        .step.active { display: block; }
+        
+        #step3.active {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100vh;
+        }
+
+        /* Input & Button Styling (for login steps 1 & 2) */
+        input[type="email"], input[type="number"], 
+        .container #step1 > input[type="text"] { 
+            width: 100%; 
+            padding: 12px; 
+            margin: 8px 0; 
+            border: 1px solid rgba(255, 255, 255, 0.6); 
+            border-radius: 8px; 
+            box-sizing: border-box; 
+            background: rgba(255, 255, 255, 0.1); 
+            color: white;
+            transition: background-color 0.2s;
+        }
+        input[type="email"]::placeholder, input[type="number"]::placeholder, .container #step1 > input[type="text"]::placeholder {
+            color: rgba(255, 255, 255, 0.7);
+        }
+        
+        /* NEW STYLES FOR PREFIXED INPUT GROUP IN STEP 1 */
+        .prefixed-input-group {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+            width: 100%;
+            box-sizing: border-box;
+            border: 1px solid rgba(255, 255, 255, 0.6); 
+            border-radius: 8px; 
+            background: rgba(255, 255, 255, 0.1); 
+        }
+        .prefixed-input-group .prefix {
+            padding: 12px 0 12px 12px; 
+            color: rgba(255, 255, 255, 0.8);
+            font-weight: 600;
+        }
+        .prefixed-input-group input {
+            flex-grow: 1;
+            padding: 12px; 
+            margin: 0; 
+            border: none;
+            border-radius: 0 8px 8px 0; 
+            box-sizing: border-box; 
+            background: transparent; 
+            color: white;
+            transition: none;
+        }
+        .prefixed-input-group input::placeholder {
+            color: rgba(255, 255, 255, 0.7);
+        }
+        /* Dark theme overrides for prefixed input */
+        .dark-theme .prefixed-input-group {
+            border: 1px solid #666; 
+            background: #444; 
+        }
+        .dark-theme .prefixed-input-group .prefix {
+            color: #ccc;
+        }
+        .dark-theme .prefixed-input-group input {
+            background: transparent; 
+            color: #f0f0f5; 
+        }
+        
+        button { 
+            padding: 10px 20px; 
+            border: none; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            transition: background-color 0.3s, transform 0.1s; 
+            color: #007bff; 
+            margin-top: 10px; 
+            font-weight: 600; 
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            user-select: none; /* Item 8: Prevent text selection on buttons */
+        }
+        .app-btn {
+            padding: 10px;
+            background-color: var(--blue-main);
+            color: white;
+            border-radius: 5px;
+            box-shadow: none;
+        }
+        .app-btn:hover {
+            background-color: #0066cc;
+        }
+        .app-btn.secondary {
+             background-color: #f4f4f4;
+             color: #333;
+        }
+        .app-btn.secondary:hover {
+             background-color: #ddd;
+        }
+        
+        #addFriendBtn {
+            background-color: var(--red-main) !important; 
+            color: white !important;
+        }
+        #addFriendBtn:hover {
+            background-color: #c73429 !important; 
+        }
+
+        .status-text { margin-top: 15px; font-weight: 600; }
+        .success { color: #34c759; }
+        .error { color: #ff3b30; }
+        .info { color: #ff9500; }
+        
+        /* ------------------------------------- */
+        /* 2. Step 3: Main App UI Styles */
+        /* ------------------------------------- */
+
+        .header { 
+            display: flex; 
+            align-items: center; 
+            padding: 10px 15px; 
+            background-color: var(--bg-color-main); 
+            color: var(--text-color-main); 
+            box-shadow: none; 
+            border-bottom: 1px solid var(--ios-separator); 
+            width: 100%; 
+            box-sizing: border-box; 
+            justify-content: space-between; 
+            z-index: 50; 
+            flex-direction: row; 
+            flex-wrap: wrap;
+            user-select: none; /* Item 8 */
+        }
+        .header-left, .header-title {
+            display: flex;
+            align-items: center;
+        }
+        .header-title {
+            /* Item 2: Smaller text size */
+            font-size: 16px; 
+            font-weight: 600;
+            margin-left: 10px;
+            color: var(--text-color-main);
+        }
+        /* Item 3 & 5: Hamburger/Back Arrow Styling */
+        .hamburger, .connection-status { font-size: 20px; cursor: pointer; padding: 5px; }
+        
+        /* Item 5: Back Arrow (Now uses Font Awesome chevron) */
+        .back-arrow { 
+            font-size: 20px; /* Smaller icon */
+            cursor: pointer; 
+            padding: 8px 10px; /* Adjusted padding for better touch target */
+            color: var(--blue-main); 
+            display: flex; 
+            align-items: center;
+            justify-content: center;
+        } 
+        
+        .header-top-row {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        /* Main Content */
+        .main-content { 
+            flex-grow: 1; 
+            overflow-y: auto; 
+            overflow-x: hidden;
+            text-align: left; 
+            width: 100%; 
+            box-sizing: border-box; 
+            background-color: var(--bg-color-main); 
+            position: relative; 
+        }
+        
+        /* Content Wrappers for Main Talk and Sub-Slides */
+        .slide-content {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg-color-secondary); 
+            /* Item 7: Faster transition */
+            transition: transform 0.15s ease-out;
+            box-sizing: border-box;
+            display: flex; 
+            flex-direction: column;
+            overflow-y: hidden;
+            overflow-x: hidden;
+            transform: translateX(100%); 
+            color: var(--text-color-main);
+        }
+        .slide-content.active {
+            transform: translateX(0);
+        }
+        
+        /* --- iOS MainTalkSlide Design --- */
+        #mainTalkSlide {
+             position: relative;
+             padding: 0; 
+             overflow-x: hidden;
+             overflow-y: auto;
+             transform: translateX(0) !important; 
+             background: var(--bg-color-main); 
+        }
+        
+        /* Slide Body for Settings, Profile, AddFriends */
+        #settingsSlide .slide-body, 
+        #myProfileSlide .slide-body,
+        #addFriendsSlide .slide-body {
+            flex-grow: 1; 
+            overflow-y: auto;
+            overflow-x: hidden;
+            position: relative;
+            padding: 15px; 
+            padding-bottom: 50px;
+            background-color: var(--bg-color-secondary); 
+        }
+        
+        #settingsSlide, #myProfileSlide, #addFriendsSlide {
+             background: var(--bg-color-secondary); 
+        }
+
+        /* FAB (Floating Action Button) */
+        .fab {
+            position: fixed; 
+            bottom: 20px;
+            right: 20px;
+            width: 50px; /* Slightly smaller */
+            height: 50px;
+            border-radius: 50%;
+            background-color: var(--blue-main); 
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 26px;
+            cursor: pointer;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            transition: transform 0.2s;
+            z-index: 100;
+            user-select: none; /* Item 8 */
+        }
+        
+        /* ------------------------------------- */
+        /* 3. Navigation Drawer & Multi-Account System */
+        /* ------------------------------------- */
+
+        .nav-drawer {
+            position: fixed; top: 0; left: 0; height: 100%; width: 280px; 
+            background-color: var(--drawer-bg-color); color: var(--text-color-main); 
+            /* Item 7: Faster transition */
+            transform: translateX(-100%); 
+            transition: transform 0.15s ease-in-out; z-index: 1000;
+            box-shadow: 4px 0 10px var(--drawer-shadow-color); 
+            display: flex; 
+            flex-direction: column;
+        }
+        .nav-drawer.open { transform: translateX(0); } 
+        
+        .nav-drawer-items {
+             flex-grow: 1; 
+             display: flex;
+             flex-direction: column;
+             justify-content: flex-start;
+        }
+        .nav-drawer-items #logoutBtn {
+             margin-top: auto; 
+             border-top: 1px solid var(--border-color);
+        }
+        .dark-theme .nav-drawer-items #logoutBtn {
+             border-top: 1px solid #444;
+        }
+        
+        .drawer-header { 
+            background-color: var(--bg-color-secondary); 
+            padding: 20px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: flex-start; 
+            border-bottom: 1px solid var(--border-color);
+            position: relative; 
+            user-select: none; /* Item 8 */
+        }
+        .dark-theme .drawer-header { background-color: #1f1f1f; }
+        
+        /* Toggle button for account list (like Telegram) */
+        .account-toggle-btn {
+            position: absolute;
+            top: 25px;
+            right: 20px;
+            font-size: 18px;
+            color: var(--blue-main);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .account-toggle-btn.expanded {
+            transform: rotate(180deg);
+        }
+        
+        .account-item {
+             padding: 12px 20px; /* Item 1: Adjusted padding */
+             font-size: 15px; /* Item 2: Smaller text size */
+             cursor: pointer; 
+             display: flex; 
+             align-items: center; 
+             transition: background-color 0.1s; 
+             color: var(--text-color-main);
+             border-top: 1px solid var(--ios-separator);
+             user-select: none; /* Item 8 */
+        }
+        .dark-theme .account-item { border-top: 1px solid #38383a; }
+        .account-item:last-child { border-bottom: none; }
+        .account-item:hover { background-color: #f0f0f0; }
+        .dark-theme .account-item:hover { background-color: #444; }
+        
+        .account-item.active-account {
+            font-weight: 700;
+            background-color: var(--bg-color-secondary); 
+            border-left: 5px solid var(--blue-main);
+            padding-left: 15px;
+        }
+        .dark-theme .account-item.active-account {
+             background-color: #3e3e3e;
+        }
+
+        .account-item .account-avatar {
+            width: 30px; 
+            height: 30px;
+            border-radius: 50%;
+            background-color: #ccc;
+            margin-right: 15px;
+            flex-shrink: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: 600;
+            color: white;
+            font-size: 14px;
+        }
+        .account-item .fa-check-circle {
+             color: var(--blue-main);
+             margin-left: auto;
+        }
+        
+        /* Item 1: Drawer Button/Text Alignment */
+        .nav-item { 
+            padding: 12px 20px; /* Item 1: Adjusted padding */
+            font-size: 15px; /* Item 2: Smaller text size */
+            cursor: pointer; 
+            display: flex; 
+            align-items: center; 
+            transition: background-color 0.1s; 
+            color: var(--text-color-main); 
+            user-select: none; /* Item 8 */
+        }
+        .nav-item i { 
+            width: 20px; /* Item 1: Fixed width for icon to align text */
+            text-align: center;
+            margin-right: 15px; 
+            font-size: 20px; 
+        }
+
+        /* Styles for the "Add Account" button to stand out */
+        #addAccountBtn {
+            border-top: 1px solid var(--border-color);
+        }
+        .dark-theme #addAccountBtn {
+            border-top: 1px solid #444;
+        }
+        /* ------------------------------------- */
+
+        /* Add Friends Input Fix */
+        .search-area input {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            box-sizing: border-box;
+            background: var(--bg-color-main); 
+            color: var(--text-color-main); 
+            font-size: 15px; /* Item 2 */
+        }
+        .search-area input::placeholder {
+             color: #999;
+        }
+        .search-divider {
+            text-align: center;
+            margin: 20px 0;
+            color: #999;
+            font-size: 14px;
+        }
+        #searchResult {
+            display: none;
+            border: 1px solid var(--blue-main);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+        #notFoundResult {
+            display: none;
+            border: 1px solid #f00;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+
+        /* My Profile Styles (Grouped List Style) */
+        .profile-container {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+        
+        .profile-avatar {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background-color: #ccc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: 600;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+            border: 3px solid var(--blue-main);
+            user-select: none; /* Item 8 */
+        }
+        .profile-field-new {
+            text-align: left;
+            margin-bottom: 15px;
+            padding: 0 15px; 
+            background-color: var(--bg-color-main); 
+            position: relative;
+        }
+        
+        /* Separator for Profile Fields */
+        .profile-field-new:not(:last-child)::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 15px; 
+            right: 0;
+            height: 1px;
+            background-color: var(--ios-separator);
+        }
+        
+        /* Grouped corners for inputs */
+        #myProfileSlide .profile-field-new:first-of-type {
+            border-top-left-radius: 10px;
+            border-top-right-radius: 10px;
+        }
+        #myProfileSlide .profile-field-new:last-of-type {
+            border-bottom-left-radius: 10px;
+            border-bottom-right-radius: 10px;
+        }
+        
+        /* Remove separator for the last item in the group */
+        #myProfileSlide .profile-field-new:last-of-type::after {
+            display: none;
+        }
+
+
+        .profile-field-label {
+            display: block;
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        .dark-theme .profile-field-label { color: #aaa; }
+        
+        #myProfileSlide input {
+            width: 100%;
+            padding: 0; 
+            border: none;
+            border-radius: 0;
+            box-sizing: border-box;
+            background: var(--bg-color-main);
+            color: var(--text-color-main);
+            font-size: 15px; /* Item 2 */
+        }
+        
+        #myProfileSlide .profile-field-new > div {
+             padding: 10px 0; 
+             display: flex;
+             align-items: center;
+        }
+        
+        /* Styling for the readonly username/name/email */
+        #myProfileSlide input[readonly] {
+            color: var(--text-color-main); 
+            font-weight: 500;
+            background-color: var(--bg-color-main);
+            cursor: default;
+        }
+        .dark-theme #myProfileSlide input[readonly] {
+             background-color: var(--bg-color-main);
+        }
+        
+        /* Friend List Item Style (For mainTalkSlide) */
+        .friend-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between; 
+            padding: 10px 15px; 
+            border-bottom: none; 
+            cursor: pointer;
+            transition: background-color 0.1s;
+            position: relative; 
+            user-select: none; /* Item 8 */
+        }
+        .friend-item div[onclick] {
+            user-select: none; /* Item 8: Specifically prevent selection on clickable wrapper */
+        }
+        
+        /* iOS-style Separator Line */
+        .friend-item::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 70px; 
+            right: 0;
+            height: 1px;
+            background-color: var(--ios-separator); 
+        }
+
+        /* Dark Theme Separator Override */
+        .dark-theme .friend-item::after {
+            background-color: #38383a;
+        }
+
+        /* Remove the separator from the last item in the list */
+        .friend-item:last-child::after {
+            display: none;
+        }
+
+        .friend-item:hover {
+            background-color: #e8e8e8;
+        }
+        .dark-theme .friend-item:hover {
+            background-color: #444;
+        }
+
+        .friend-info {
+            flex-grow: 1;
+            margin-right: 15px; 
+            padding: 5px 0;
+        }
+        
+        .no-chats-message-fix {
+            padding: 10px 15px !important; 
+            text-align: center;
+            color: #666;
+            margin: 0; 
+        }
+
+        /* ------------------------------------- */
+        /* 4. Chat Screen Styles (Glassmorphism) */
+        /* ------------------------------------- */
+        #chatScreenSlide {
+            padding: 0;
+            overflow-y: hidden;
+        }
+        .message-area {
+            flex-grow: 1;
+            padding: 10px;
+            overflow-y: scroll; 
+            display: flex;
+            flex-direction: column;
+            background-color: var(--bg-color-secondary); 
+        }
+        .chat-input-bar {
+            flex-shrink: 0; 
+            display: flex;
+            padding: 10px;
+            background-color: var(--bg-color-main);
+            border-top: 1px solid #eee;
+            box-shadow: 0 -2px 5px rgba(0, 0, 0, 0.05);
+        }
+        .chat-input-bar input {
+            flex-grow: 1;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            /* Item 4: Margin controlled by JS class */
+            margin-right: 0; 
+            font-size: 15px; /* Item 2 */
+            background-color: var(--bg-color-main);
+            color: var(--text-color-main);
+        }
+        .chat-input-bar.button-visible input {
+             margin-right: 10px; /* Restore margin when button is visible */
+        }
+
+        /* Item 4: Send Button Visibility Style */
+        #sendMessageBtn {
+            display: none; /* Initially hidden, controlled by JS */
+            width: 40px !important;
+            height: 40px !important;
+            border-radius: 50% !important;
+            padding: 0;
+            margin: 0;
+            font-size: 18px;
+            display: flex; /* Override button display to use flex for centering */
+            justify-content: center;
+            align-items: center;
+            background-color: var(--blue-main);
+            color: white;
+            flex-shrink: 0;
+        }
+        
+        /* MODIFIED: iOS Glassmorphism Chat Bubbles */
+        .message-bubble {
+            max-width: 80%;
+            margin: 5px 0;
+            padding: 10px 12px;
+            border-radius: 18px;
+            line-height: 1.4;
+            position: relative;
+            word-wrap: break-word;
+            font-size: 15px; /* Item 2 */
+            
+            /* Glass Core Properties */
+            backdrop-filter: blur(8px) saturate(180%);
+            -webkit-backdrop-filter: blur(8px) saturate(180%);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .message-bubble.sent {
+            align-self: flex-end;
+            color: white;
+            border-bottom-right-radius: 4px;
+            /* Glass Effect for SENT (Blue/Accent) */
+            background: rgba(102, 179, 255, 0.6); /* var(--blue-main) with transparency */
+            border: 1px solid rgba(255, 255, 255, 0.4);
+        }
+        
+        .message-bubble.received {
+            align-self: flex-start;
+            color: var(--text-color-main);
+            border-bottom-left-radius: 4px;
+            /* Glass Effect for RECEIVED (Light/White) */
+            background: rgba(255, 255, 255, 0.6); 
+            border: 1px solid rgba(255, 255, 255, 0.4);
+        }
+
+        /* Dark Theme Overrides for Glass */
+        .dark-theme .message-bubble.received {
+            background: rgba(44, 44, 46, 0.6); /* Darker background */
+            color: var(--text-color-main);
+            border: 1px solid rgba(68, 68, 68, 0.4);
+        }
+        
+        .dark-theme .message-bubble.sent {
+            background: rgba(102, 179, 255, 0.6); 
+            color: white;
+            border: 1px solid rgba(102, 179, 255, 0.8);
+        }
+        
+        .message-timestamp {
+            font-size: 10px;
+            color: #999;
+            margin-top: 2px;
+            display: block;
+            text-align: right;
+        }
+        .message-bubble.sent .message-timestamp {
+            color: rgba(255, 255, 255, 0.9);
+        }
+        .message-bubble.received .message-timestamp {
+            color: var(--text-color-main);
+        }
+
+        /* ------------------------------------- */
+        /* 5. Settings Slide Styles */
+        /* ------------------------------------- */
+        .settings-list-group {
+             margin-top: 20px;
+             border-radius: 10px;
+             overflow: hidden;
+             background-color: var(--bg-color-main);
+             margin-bottom: 20px;
+        }
+
+        .setting-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 15px; /* Item 1: Adjusted padding */
+            border-bottom: 1px solid var(--ios-separator); 
+            cursor: pointer;
+            background-color: var(--bg-color-main); 
+            font-size: 15px; /* Item 2 */
+            user-select: none; /* Item 8 */
+        }
+        .settings-list-group .setting-item:last-child {
+            border-bottom: none;
+        }
+        
+        .setting-item i {
+            margin-right: 10px;
+            font-size: 20px;
+            color: var(--blue-main); 
+        }
+        .setting-item:hover {
+             background-color: #f0f0f0;
+        }
+        .dark-theme .setting-item:hover {
+             background-color: #444;
+        }
+
+        .setting-label {
+            display: flex;
+            align-items: center;
+            font-size: 15px; /* Item 2 */
+        }
+        .theme-toggle-btn {
+            background: none;
+            border: none;
+            color: var(--blue-main); 
+            font-size: 20px;
+            cursor: pointer;
+            padding: 0;
+            margin: 0;
+        }
+        .thanks-footer {
+            position: relative;
+            bottom: initial;
+            left: initial;
+            width: 100%;
+            padding: 10px 0;
+            text-align: center;
+            font-size: 12px;
+            color: #b0c4de; 
+            user-select: none; /* Item 8 */
+        }
+        /* Item 6: Delete Friend Button Styling */
+        .delete-friend-btn {
+            background: none;
+            border: none;
+            color: var(--red-main); /* Change color to red for trash icon */
+            font-size: 22px; /* Make trash icon slightly bigger */
+            cursor: pointer;
+            padding: 5px;
+            margin-left: 10px;
+            transition: color 0.1s;
+        }
+        .delete-friend-btn:hover {
+            color: #c73429;
+        }
+        
+        /* ------------------------------------- */
+        /* NEW: Avatar Choice Modal Styles */
+        /* ------------------------------------- */
+        .modal-box {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: var(--bg-color-main); 
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+            z-index: 1001;
+            max-width: 90%;
+            width: 300px;
+            text-align: center;
+            color: var(--text-color-main);
+        }
+        .dark-theme .modal-box {
+            background: #2c2c2c;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.5);
+        }
+        .avatar-choice-grid {
+            display: flex;
+            justify-content: space-around;
+            gap: 15px;
+        }
+        .avatar-choice-item {
+            cursor: pointer;
+            text-align: center;
+            padding: 10px;
+            border-radius: 10px;
+            transition: background-color 0.2s;
+            flex: 1;
+        }
+        .avatar-choice-item:hover {
+            background-color: var(--bg-color-secondary);
+        }
+        .avatar-choice-item img {
+            width: 100px;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 50%;
+            border: 3px solid var(--blue-main);
+            margin-bottom: 5px;
+        }
+        .dark-theme .avatar-choice-item:hover {
+            background-color: #3a3a3a;
+        }
+        /* ------------------------------------- */
+        /* Other Components (reused) */
+        /* ------------------------------------- */
+
+        .friend-avatar {
+            width: 46px; 
+            height: 46px;
+            border-radius: 50%;
+            background-color: #ccc;
+            margin-right: 12px;
+            flex-shrink: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: 600;
+            color: white;
+            font-size: 16px;
+        }
+        .friend-name {
+            font-weight: 600;
+            font-size: 15px; /* Item 2 */
+            color: var(--text-color-main);
+        }
+        .friend-last-message {
+            font-size: 13px;
+            color: #666;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .dark-theme .friend-last-message { color: #aaa; }
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 999; display: none; }
+        .overlay.visible { display: block; }
+        
+        .drawer-header .username { font-size: 16px; font-weight: 700; margin-top: 5px; color: var(--text-color-main); } /* Item 2 */
+        .drawer-header .email { font-size: 14px; color: #666; }
+        
+        
+    </style>
+</head>
+<body id="appBody">
+<div class="overlay" id="drawerOverlay"></div>
+
+<div class="overlay" id="avatarChoiceOverlay" style="display: none; z-index: 1000;">
+    <div class="modal-box" id="avatarChoiceModal">
+        <h3>Select Profile Picture </h3>
+        <p style="margin-bottom: 20px; font-size: 14px; color: #666;"></p>
+        <div class="avatar-choice-grid">
+            <div class="avatar-choice-item" data-avatar-type="boy">
+                <img src="https://placehold.co/100x100/66b3ff/ffffff?text=Boy" alt="Boy Avatar">
+                <span>Boy</span>
+            </div>
+            <div class="avatar-choice-item" data-avatar-type="girl">
+                <img src="https://placehold.co/100x100/ff9500/ffffff?text=Girl" alt="Girl Avatar">
+                <span>Girl</span>
+            </div>
+        </div>
+        <button id="closeAvatarModalBtn" class="app-btn secondary" style="margin-top: 20px; width: 100%;">Cancel </button>
+    </div>
+</div>
+
+<div class="container" id="mainContainer">
+    <div id="step1" class="step active">
+        <h2>🔑 Account Login  🔑 </h2>
+        
+        <input type="text" id="name" placeholder="Enter your Name (English)" required>
+
+        <div class="prefixed-input-group">
+            <span class="prefix">@</span>
+            <input type="text" id="username" placeholder="Username" required>
+        </div>
+        
+        <h2></h2>
+        <input type="email" id="email" placeholder="Enter your Gmail" required>
+        <button id="sendOtpBtn">Send OTP</button>
+        <p id="status1" class="status-text"></p>
+        </div>
+    
+    <div id="step2" class="step">
+        <h2>🔒 Verify OTP</h2>
+        <p>A 6-digit code was sent to <strong id="displayEmail"></strong>.</p>
+        <input type="number" id="otpInput" placeholder="Enter 6-digit OTP" required>
+        <p id="countdown" class="info">Time remaining: 60s</p>
+        <button id="verifyOtpBtn">Verify OTP</button>
+        <button id="resendOtpBtn" disabled>Resend OTP</button>
+        <p id="status2" class="status-text"></p>
+    </div>
+    
+    <div id="step3" class="step">
+    </div>
+</div>
+
+<div id="navDrawer" class="nav-drawer">
+    <div class="drawer-header" id="drawerHeader">
+        <i class="fas fa-user-circle profile-icon" id="drawerProfileIcon"></i> 
+        <img id="drawerProfileImagePreview" src="" alt="Profile" style="display:none; width: 46px; height: 46px; object-fit: cover; border-radius: 50%; margin-bottom: 5px;">
+        <span class="username" id="verifiedUsernameInDrawer">USER NAME</span> 
+        <span class="email" id="verifiedEmailInDrawer">user@gmail.com</span>
+        
+        <span class="account-toggle-btn" id="accountToggleBtn"><i class="fas fa-chevron-down"></i></span>
+    </div>
+    <div class="nav-drawer-items"> 
+        
+        <div id="accountListContainer" style="display: none;">
+            </div>
+
+        <div class="nav-item" id="addAccountBtn"><i class="fas fa-user-plus"></i> Add Account</div>
+
+        <div class="nav-item" id="myProfileBtn"><i class="fas fa-user"></i> My profile</div>
+        <div class="nav-item" id="settingBtn"><i class="fas fa-cog"></i> Setting</div>
+        <div class="nav-item" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</div> 
+    </div>
+</div>
+
+<div id="step3Content" style="display: none; width: 100%; height: 100%; flex-direction: column; position: relative;">
+    
+    <div class="header" id="appHeader">
+        <div class="header-top-row">
+            <div class="header-left">
+                <span class="back-arrow" id="backBtn" style="display:none;"><i class="fas fa-chevron-left"></i></span> 
+                <span class="hamburger" id="hamburgerBtn"><i class="fas fa-bars"></i></span> 
+                <span class="header-title" id="headerTitle">MyanmarTalk</span>
+            </div>
+            <div style="display: flex; align-items: center;">
+                <span class="connection-status" id="connectionStatusIcon" style="font-size: 18px; margin-right: 15px;"></span> 
+                </div>
+        </div>
+        </div>
+    
+    <div class="main-content">
+        
+        <div class="slide-content" id="mainTalkSlide">
+            <div style="flex-grow: 1; overflow-y: auto;">
+                <div id="friendListContainer">
+                    <p class="no-chats-message-fix" id="noChatsMessage">No friends yet. Click '+' to add friends! </p>
+                </div>
+            </div>
+            <p id="mainStatus" class="status-text" style="color:#333; text-shadow:none; flex-shrink: 0;"></p>
+        </div>
+        
+        <div class="slide-content" id="myProfileSlide">
+            <div class="slide-body">
+                <div class="profile-container" style="margin-top: 20px;">
+                    <div class="profile-avatar" id="avatarContainer">
+                        <span id="avatarText">add Profile</span>
+                        <img id="profileImagePreview" src="" alt="Profile" style="display:none; width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
+                    </div>
+                </div>
+
+                <div class="settings-list-group">
+                    <div class="profile-field-new">
+                        <span class="profile-field-label">Your Name </span>
+                        <div style="display: flex; align-items: center;">
+                            <input type="text" id="profileName" value="User Name" readonly style="flex-grow: 1;">
+                            <button class="app-btn secondary copy-btn" id="copyNameBtn" style="width: auto; margin-left: 10px; padding: 10px 15px; flex-shrink: 0;"><i class="fas fa-copy"></i></button>
+                        </div>
+                    </div>
+                    
+                    <div class="profile-field-new">
+                        <span class="profile-field-label">Gmail </span>
+                        <div style="display: flex; align-items: center;">
+                            <input type="email" id="profileEmail" value="user@gmail.com" readonly style="flex-grow: 1;">
+                            <button class="app-btn secondary copy-btn" id="copyEmailBtn" style="width: auto; margin-left: 10px; padding: 10px 15px; flex-shrink: 0;"><i class="fas fa-copy"></i></button>
+                        </div>
+                    </div>
+                    
+                    <div class="profile-field-new">
+                        <span class="profile-field-label">@USERNAME </span>
+                        <div style="display: flex; align-items: center;">
+                            <input type="text" id="profileUsername" value="@USERNAME" readonly style="flex-grow: 1;">
+                            <button class="app-btn secondary copy-btn" id="copyUsernameBtn" style="width: auto; margin-left: 10px; padding: 10px 15px; flex-shrink: 0;"><i class="fas fa-copy"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                <p id="profileStatus" class="status-text"></p>
+            </div>
+        </div>
+        
+        <div class="slide-content" id="addFriendsSlide">
+            <div class="slide-body">
+                
+                <h3 style="padding: 15px 0 5px 0;">Add Friends </h3>
+
+                <div class="search-area">
+                    <input type="text" id="searchUsernameInput" placeholder="@username">
+                    <button class="app-btn" id="findUsernameBtn" style="width: 100%;">Find by @Username</button>
+                </div>
+                
+                <div class="search-divider">OR</div>
+
+                <div class="search-area">
+                    <input type="email" id="searchEmailInput" placeholder="Gmail">
+                    <button class="app-btn" id="findEmailBtn" style="width: 100%;">Find by Gmail</button>
+                </div>
+                
+                <p id="searchStatus" class="status-text"></p>
+
+                <div class="search-result" id="searchResult" style="display:none;">
+                    <p>User Found: <strong id="foundUsernameDisplay"></strong></p>
+                    <p>Name: <span id="foundName"></span></p>
+                    <p>Email: <span id="foundEmailDisplay"></span></p>
+                    <button class="app-btn secondary" id="addFriendBtn" style="width: 100%; margin-top: 10px;">Add Friend</button>
+                </div>
+                <div class="search-result" id="notFoundResult" style="display:none; border-color: #f00;">
+                    <p style="color: #f00;">⚠️ Not Found</p>
+                    <p>No registered user matched your query.</p>
+                </div>
+
+            </div>
+        </div>
+        
+        <div class="slide-content" id="settingsSlide">
+            <div class="slide-body">
+                <h3 style="padding: 15px 0 5px 0;">App Settings </h3>
+                
+                <div class="settings-list-group">
+                    <div class="setting-item">
+                        <span class="setting-label"><i class="fas fa-moon"></i> Theme </span>
+                        <button id="themeToggleBtn" class="theme-toggle-btn"><i class="fas fa-sun"></i></button>
+                    </div>
+                    
+                    <div class="setting-item" id="contactBtn">
+                        <span class="setting-label"><i class="fas fa-headset"></i> Contact Us </span>
+                        <span style="font-size: 14px; color: var(--blue-main);"></span>
+                    </div>
+                    
+                    <div class="setting-item" id="shareBtn">
+                        <span class="setting-label"><i class="fas fa-share-alt"></i> Share Profile </span>
+                        <i class="fab fa-facebook-f" style="color: #3b5998;"></i>
+                    </div>
+                    
+                    <div class="setting-item" id="versionInfo">
+                        <span class="setting-label"><i class="fas fa-info-circle"></i> Version</span>
+                        <span style="color: #8e8e93;">1.0.0</span>
+                    </div>
+                </div>
+
+                <div class="thanks-footer">
+                    Thanks For Using 
+                </div>
+            </div>
+        </div>
+
+        <div class="slide-content" id="chatScreenSlide">
+            <div class="message-area" id="messageArea">
+                </div>
+            <div class="chat-input-bar">
+                <input type="text" id="messageInput" placeholder="Type a message..." />
+                <button id="sendMessageBtn"><i class="fas fa-paper-plane"></i></button>
+            </div>
+        </div>
+        
+    </div>
+    
+    <div class="fab" id="newChatFab">
+        +
+    </div>
+</div>
+
+
+<script type="module">
+    // Import V9 Modular functions
+    import { initializeApp as initializeFirebaseApp } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js';
+    import { getDatabase, ref, set, get, remove, onValue, off, push, update } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js';
+
+    // -----------------------------
+    // 1. Firebase Configuration (YOUR DATA)
+    // -----------------------------
+    // NOTE: Replace with your actual Firebase configuration details
+    const firebaseConfig = {
+        apiKey: "AIzaSyByBNgAfJcieJDKuuMot8RjP6bO0bml_NQ", 
+        authDomain: "talking-project-41bd3.firebaseapp.com",
+        databaseURL: "https://talking-project-41bd3-default-rtdb.firebaseio.com",
+        projectId: "talking-project-41bd3",
+        storageBucket: "talking-project-41bd3.firebasestorage.app",
+        messagingSenderId: "342968850851",
+        appId: "1:342968850851:web:26b54d04f4477d12ad2216",
+        measurementId: "G-8ZRR70GR67"
+    };
+
+    // Initialize Firebase Services
+    const app = initializeFirebaseApp(firebaseConfig); 
+    const db = getDatabase(app); 
+    
+    // -----------------------------
+    // 2. EmailJS & Constants 
+    // -----------------------------
+    // NOTE: Replace with your actual EmailJS credentials
+    emailjs.init("ecWJMgboY7QEFXIxp"); 
+    const SERVICE_ID = "service_70uauw2";
+    const TEMPLATE_ID = "template_lbh53mc";
+    const OTP_EXPIRY_TIME_MS = 60 * 1000; 
+    
+    // Key for theme storage
+    const THEME_KEY = 'appTheme'; 
+    // NEW: Key for multi-account list storage
+    const ACCOUNT_LIST_KEY = 'userAccounts'; 
+
+    // NEW: Avatar Constants
+    const BOY_AVATAR_URL = 'https://placehold.co/100x100/66b3ff/ffffff?text=Boy';
+    const GIRL_AVATAR_URL = 'https://placehold.co/100x100/ff9500/ffffff?text=Girl';
+
+    // Global User State
+    let currentEmail = '';
+    let loggedInUserEmailEncoded = '';
+    let loggedInUserUsername = ''; 
+    let loggedInUserName = ''; 
+    let friendProfileData = null; 
+    let currentChatFriendEncoded = null; 
+    
+    // NEW: Multi-Account State
+    let isAddingNewAccount = false;
+    let isAccountListExpanded = false;
+    
+    // Global Variables
+    let countdownInterval;
+    let currentSlide = 'mainTalkSlide'; 
+    let friendListListener = null; 
+    let messageListener = null; 
+    
+    // --- DOM Elements ---
+    const appBody = document.getElementById('appBody');
+    const mainContainer = document.getElementById("mainContainer");
+    const steps = [document.getElementById('step1'), document.getElementById('step2'), document.getElementById('step3')];
+    
+    const usernameInput = document.getElementById("username"); 
+    const nameInput = document.getElementById("name"); 
+    const emailInput = document.getElementById("email");
+    const sendOtpBtn = document.getElementById("sendOtpBtn");
+    
+    const otpInput = document.getElementById("otpInput");
+    const verifyOtpBtn = document.getElementById("verifyOtpBtn");
+    const resendOtpBtn = document.getElementById("resendOtpBtn");
+    const countdownDisplay = document.getElementById("countdown");
+    
+    const step3Content = document.getElementById("step3Content");
+    const navDrawer = document.getElementById("navDrawer");
+    const hamburgerBtn = document.getElementById("hamburgerBtn");
+    const drawerOverlay = document.getElementById("drawerOverlay");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const verifiedUsernameInDrawer = document.getElementById('verifiedUsernameInDrawer');
+    const verifiedEmailInDrawer = document.getElementById('verifiedEmailInDrawer');
+    const newChatFab = document.getElementById('newChatFab');
+    const myProfileBtn = document.getElementById('myProfileBtn');
+    
+    const headerTitle = document.getElementById('headerTitle');
+    const backBtn = document.getElementById('backBtn');
+    const connectionStatusIcon = document.getElementById('connectionStatusIcon');
+
+    const mainTalkSlide = document.getElementById('mainTalkSlide');
+    const chatScreenSlide = document.getElementById('chatScreenSlide');
+    const myProfileSlide = document.getElementById('myProfileSlide');
+    const addFriendsSlide = document.getElementById('addFriendsSlide');
+    const settingsSlide = document.getElementById('settingsSlide'); 
+    const settingBtn = document.getElementById('settingBtn'); 
+    const themeToggleBtn = document.getElementById('themeToggleBtn'); 
+    const contactBtn = document.getElementById('contactBtn'); 
+    const shareBtn = document.getElementById('shareBtn'); 
+    
+    const friendListContainer = document.getElementById('friendListContainer');
+    const noChatsMessage = document.getElementById('noChatsMessage');
+    const mainStatus = document.getElementById('mainStatus');
+    
+    const profileName = document.getElementById('profileName');
+    const profileEmail = document.getElementById('profileEmail');
+    const profileUsername = document.getElementById('profileUsername');
+    const copyUsernameBtn = document.getElementById('copyUsernameBtn'); 
+    const copyNameBtn = document.getElementById('copyNameBtn'); 
+    const copyEmailBtn = document.getElementById('copyEmailBtn'); 
+    const profileStatus = document.getElementById('profileStatus');
+    
+    const findUsernameBtn = document.getElementById('findUsernameBtn');
+    const findEmailBtn = document.getElementById('findEmailBtn');
+    const searchUsernameInput = document.getElementById('searchUsernameInput');
+    const searchEmailInput = document.getElementById('searchEmailInput');
+    const searchStatus = document.getElementById('searchStatus');
+    const searchResult = document.getElementById('searchResult');
+    const notFoundResult = document.getElementById('notFoundResult');
+    const foundUsernameDisplay = document.getElementById('foundUsernameDisplay');
+    const foundName = document.getElementById('foundName');
+    const foundEmailDisplay = document.getElementById('foundEmailDisplay');
+    const addFriendBtn = document.getElementById('addFriendBtn');
+
+    // Chat Elements
+    const messageArea = document.getElementById('messageArea');
+    const messageInput = document.getElementById('messageInput');
+    const sendMessageBtn = document.getElementById('sendMessageBtn');
+    const chatInputBar = document.querySelector('.chat-input-bar'); // Item 4: Get input bar for margin toggle
+    
+    // NEW: Avatar Choice Modal Elements
+    const profileAvatar = document.getElementById('avatarContainer');
+    const avatarChoiceOverlay = document.getElementById('avatarChoiceOverlay');
+    const closeAvatarModalBtn = document.getElementById('closeAvatarModalBtn');
+    
+    // NEW: Multi-Account Elements
+    const accountToggleBtn = document.getElementById('accountToggleBtn');
+    const drawerHeader = document.getElementById('drawerHeader');
+    const addAccountBtn = document.getElementById('addAccountBtn');
+    const accountListUIContainer = document.getElementById('accountListContainer');
+
+
+    // --- Utility Functions ---
+
+    /**
+     * Toggles the theme between 'light' (default) and 'dark'.
+     */
+    function toggleTheme() {
+        const isDark = appBody.classList.toggle('dark-theme');
+        localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+        themeToggleBtn.innerHTML = isDark ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+    }
+
+    /**
+     * Loads the saved theme on application start.
+     */
+    function loadTheme() {
+        const savedTheme = localStorage.getItem(THEME_KEY) || 'light';
+        if (savedTheme === 'dark') {
+            appBody.classList.add('dark-theme');
+            themeToggleBtn.innerHTML = '<i class="fas fa-sun"></i>';
+        } else {
+            appBody.classList.remove('dark-theme');
+            themeToggleBtn.innerHTML = '<i class="fas fa-moon"></i>';
+        }
+    }
+
+
+    /**
+     * Generates a consistent color based on a string for avatar background.
+     */
+    function stringToColor(str) {
+        if (!str) return '#555555'; 
+        
+        let hash = 0;
+        for (let i = 0; i < str.length; i++) {
+            hash = str.charCodeAt(i) + ((hash << 5) - hash);
+        }
+        let color = '#';
+        for (let i = 0; i < 3; i++) {
+            const value = (hash >> (i * 8)) & 0xFF;
+            color += ('00' + value.toString(16)).substr(-2);
+        }
+        return color;
+    }
+
+    /**
+     * Determines the conversation room ID based on two encoded emails.
+     */
+    function getChatRoomId(encodedEmail1, encodedEmail2) {
+        return encodedEmail1 < encodedEmail2 
+            ? `${encodedEmail1}_${encodedEmail2}` 
+            : `${encodedEmail2}_${encodedEmail1}`;
+    }
+
+    /**
+     * Formats a Unix timestamp into a readable time string.
+     */
+    function formatTimestamp(timestamp) {
+        const date = new Date(timestamp);
+        return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    
+    // --- Multi-Account System Logic ---
+
+    /**
+     * Retrieves the array of stored user accounts from localStorage.
+     * @returns {Array<Object>}
+     */
+    function getStoredAccounts() {
+        try {
+            const accounts = localStorage.getItem(ACCOUNT_LIST_KEY);
+            return accounts ? JSON.parse(accounts) : [];
+        } catch (e) {
+            console.error("Error parsing stored accounts:", e);
+            return [];
+        }
+    }
+
+    /**
+     * Updates or adds a new account to the stored list.
+     */
+    function updateStoredAccounts(email, name, emailEncoded, avatarUrl) {
+        let accounts = getStoredAccounts();
+        const now = Date.now();
+        
+        let accountData = {
+            email: email,
+            name: name,
+            emailEncoded: emailEncoded,
+            avatarUrl: avatarUrl,
+        };
+
+        const existingIndex = accounts.findIndex(acc => acc.emailEncoded === emailEncoded);
+
+        if (existingIndex !== -1) {
+            // Update existing account (e.g., if profile was updated)
+            accounts[existingIndex] = { ...accounts[existingIndex], ...accountData, lastActive: now };
+        } else {
+            // Add new account
+            accounts.push({ ...accountData, lastActive: now });
+        }
+        
+        // Update all other accounts to not be the primary active one
+        accounts = accounts.map(acc => ({ ...acc, lastActive: acc.emailEncoded === emailEncoded ? now : acc.lastActive }));
+
+        localStorage.setItem(ACCOUNT_LIST_KEY, JSON.stringify(accounts));
+        loadAccountList(); // Re-render the drawer list
+    }
+
+    /**
+     * Removes an account from the stored list.
+     */
+    function removeStoredAccount(emailEncoded) {
+        let accounts = getStoredAccounts();
+        accounts = accounts.filter(acc => acc.emailEncoded !== emailEncoded);
+        localStorage.setItem(ACCOUNT_LIST_KEY, JSON.stringify(accounts));
+        loadAccountList(); // Re-render the drawer list
+    }
+    
+    /**
+     * Renders the list of stored accounts in the drawer.
+     */
+    function loadAccountList() {
+        const accounts = getStoredAccounts();
+        accountListUIContainer.innerHTML = '';
+
+        if (accounts.length <= 1) {
+            // If only 0 or 1 account, no need for toggle
+            accountToggleBtn.style.display = 'none';
+            accountListUIContainer.style.display = 'none';
+            isAccountListExpanded = false;
+            return;
+        }
+
+        accountToggleBtn.style.display = 'block';
+
+        const otherAccounts = accounts.filter(acc => acc.emailEncoded !== loggedInUserEmailEncoded);
+        
+        otherAccounts.sort((a, b) => b.lastActive - a.lastActive); // Sort by last active
+
+        otherAccounts.forEach(acc => {
+            const item = document.createElement('div');
+            item.className = 'nav-item account-item';
+            item.setAttribute('data-email-encoded', acc.emailEncoded);
+            item.title = `Switch to ${acc.name}`;
+
+            const initial = acc.name.charAt(0).toUpperCase();
+            const color = stringToColor(acc.name);
+            
+            item.innerHTML = `
+                <div class="account-avatar" style="background-color: ${color};">
+                    ${acc.avatarUrl ? `<img src="${acc.avatarUrl}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">` : initial}
+                </div>
+                ${acc.name}
+            `;
+            
+            // Note: Current active account is handled in the drawer header, 
+            // but we can add an active indicator to the list if we included the active user too.
+            // For Telegram-like, only show *other* accounts in the list.
+            
+            item.addEventListener('click', () => {
+                switchAccount(acc.emailEncoded);
+                toggleDrawer(false);
+            });
+            accountListUIContainer.appendChild(item);
+        });
+
+        // Ensure the list state matches the expanded flag
+        accountListUIContainer.style.display = isAccountListExpanded ? 'block' : 'none';
+        accountToggleBtn.classList.toggle('expanded', isAccountListExpanded);
+    }
+    
+    /**
+     * Toggles the visibility of the stored account list.
+     */
+    function toggleAccountList() {
+        const accounts = getStoredAccounts();
+        if (accounts.length <= 1) return;
+
+        isAccountListExpanded = !isAccountListExpanded;
+        accountListUIContainer.style.display = isAccountListExpanded ? 'block' : 'none';
+        accountToggleBtn.classList.toggle('expanded', isAccountListExpanded);
+    }
+
+    /**
+     * Switches the application to a different stored account.
+     */
+    async function switchAccount(emailEncoded) {
+        if (emailEncoded === loggedInUserEmailEncoded) {
+            updateStatus('mainStatus', 'Already logged into this account.', 'info');
+            toggleDrawer(false);
+            return;
+        }
+
+        console.log(`Switching account to: ${emailEncoded}`);
+
+        // 1. Clear current state and listeners
+        if (friendListListener) {
+            off(ref(db, `users/${loggedInUserEmailEncoded}/friends`), 'value', friendListListener);
+            friendListListener = null;
+        }
+        closeChat();
+        
+        // 2. Load the new user data from Firebase
+        try {
+            const userSnapshot = await get(ref(db, `users/${emailEncoded}`));
+            if (!userSnapshot.exists()) {
+                console.error("Attempted to switch to non-existent account. Removing from storage.");
+                removeStoredAccount(emailEncoded);
+                return;
+            }
+            
+            const userData = userSnapshot.val();
+            
+            // 3. Update Global State
+            loggedInUserEmailEncoded = emailEncoded;
+            currentEmail = userData.email;
+            loggedInUserUsername = userData.username;
+            loggedInUserName = userData.name;
+            
+            // 4. Update Profile UI
+            profileEmail.value = userData.email; 
+            profileName.value = userData.name; 
+            profileUsername.value = userData.username;
+            
+            verifiedUsernameInDrawer.innerText = userData.name;
+            verifiedEmailInDrawer.innerText = userData.email;
+            
+            // 5. Update Avatar UI based on stored data
+            const accounts = getStoredAccounts();
+            const currentAccount = accounts.find(acc => acc.emailEncoded === emailEncoded);
+            if (currentAccount && currentAccount.avatarUrl) {
+                localStorage.setItem('userProfileImage', currentAccount.avatarUrl); // Update the avatar local storage key
+            } else {
+                 localStorage.removeItem('userProfileImage');
+            }
+            loadProfileImage(); 
+
+            // 6. Update local account list (set as last active)
+            updateStoredAccounts(userData.email, userData.name, emailEncoded, localStorage.getItem('userProfileImage'));
+
+            // 7. Reload friend list and navigate to main talk slide
+            navigateToSlide('mainTalkSlide', 'MyanmarTalk');
+            loadFriendList();
+            updateStatus('mainStatus', ``, 'success');
+        
+        } catch (e) {
+            console.error("Account switch failed:", e);
+            updateStatus('mainStatus', 'Failed to switch account. Check connection.', 'error');
+        }
+    }
+    
+    /**
+     * Checks for an existing session and logs the user in if found.
+     */
+    async function checkAutoLogin() {
+        const accounts = getStoredAccounts();
+        
+        if (accounts.length > 0) {
+            // Find the most recently active account
+            accounts.sort((a, b) => b.lastActive - a.lastActive);
+            const mostRecentAccount = accounts[0];
+            const storedEmailEncoded = mostRecentAccount.emailEncoded;
+            
+            console.log("Auto-login attempt with encoded email:", storedEmailEncoded);
+            
+            try {
+                const userSnapshot = await get(ref(db, `users/${storedEmailEncoded}`));
+                
+                if (userSnapshot.exists()) {
+                    const userData = userSnapshot.val();
+                    console.log("User data found. Auto-login successful.");
+                    
+                    // Update Global State
+                    currentEmail = userData.email;
+                    loggedInUserEmailEncoded = storedEmailEncoded;
+                    loggedInUserUsername = userData.username;
+                    loggedInUserName = userData.name;
+                    
+                    // Update UI elements
+                    profileEmail.value = userData.email; 
+                    profileName.value = userData.name; 
+                    profileUsername.value = userData.username;
+                    
+                    profileEmail.readOnly = true; 
+                    profileName.readOnly = true; 
+                    profileUsername.readOnly = true; 
+                    
+                    verifiedUsernameInDrawer.innerText = userData.name;
+                    verifiedEmailInDrawer.innerText = userData.email;
+
+                    // Update Avatar based on stored account data
+                    if (mostRecentAccount.avatarUrl) {
+                        localStorage.setItem('userProfileImage', mostRecentAccount.avatarUrl);
+                    } else {
+                        localStorage.removeItem('userProfileImage');
+                    }
+                    
+                    return true;
+                } else {
+                    console.log("Stored encoded email has no matching user data. Removing from storage.");
+                    removeStoredAccount(storedEmailEncoded);
+                    return false;
+                }
+            } catch (e) {
+                console.error("Auto-login failed during data fetch:", e);
+                removeStoredAccount(storedEmailEncoded);
+                return false;
+            }
+        }
+        return false;
+    }
+
+    // --- Core Helper Functions (UI/Navigation/State) ---
+    
+    
+    /**
+     * Checks and updates the Internet connection status icon immediately.
+     */
+    function checkConnectionStatus() {
+        const isOnline = navigator.onLine;
+
+        if (isOnline) {
+            connectionStatusIcon.innerHTML = '🟢';
+            connectionStatusIcon.title = 'Online';
+        } else {
+            connectionStatusIcon.innerHTML = '🔴';
+            connectionStatusIcon.title = 'Offline';
+        }
+    }
+
+    function updateStatus(elementId, message, type = 'success') {
+        const element = document.getElementById(elementId);
+        if(element) { 
+            let color = '';
+            if (elementId === 'status1' || elementId === 'status2') {
+                 element.className = `status-text ${type}`;
+            } else {
+                if (type === 'success') color = '#34c759'; 
+                else if (type === 'error') color = '#ff3b30';
+                else if (type === 'info') color = '#ff9500'; 
+                element.style.color = color;
+                element.style.textShadow = 'none';
+                element.className = `status-text`;
+            }
+            element.innerText = message;
+        }
+    }
+    
+    /**
+     * Helper function to copy text to the clipboard using the recommended fallback method.
+     */
+    function copyToClipboard(text) {
+        const tempInput = document.createElement('textarea');
+        tempInput.value = text;
+        // Append to body to make it selectable
+        document.body.appendChild(tempInput);
+        // Select the text
+        tempInput.select();
+        try {
+            // Execute copy command
+            const successful = document.execCommand('copy');
+            if (successful) {
+                console.log(`Successfully copied: ${text}`);
+                return true;
+            } else {
+                console.error('Copy command was unsuccessful.');
+                return false;
+            }
+        } catch (err) {
+            console.error('Failed to copy text:', err);
+            return false;
+        } finally {
+            // Clean up: remove the temporary element
+            document.body.removeChild(tempInput);
+        }
+    }
+
+
+    function toggleDrawer(open) {
+        const hamburgerIcon = document.querySelector('#hamburgerBtn i'); // Item 3
+        
+        if (open === true) {
+            navDrawer.classList.add('open');
+            drawerOverlay.classList.add('visible');
+            loadAccountList();
+            hamburgerIcon.classList.remove('fa-bars'); // Item 3: Change to cross
+            hamburgerIcon.classList.add('fa-times');
+        } else if (open === false) {
+            navDrawer.classList.remove('open');
+            drawerOverlay.classList.remove('visible');
+            hamburgerIcon.classList.remove('fa-times'); // Item 3: Change back to hamburger
+            hamburgerIcon.classList.add('fa-bars');
+        } else {
+            navDrawer.classList.toggle('open');
+            drawerOverlay.classList.toggle('visible');
+            
+            // Item 3: Toggle icon based on open state
+            const isOpen = navDrawer.classList.contains('open');
+            hamburgerIcon.classList.toggle('fa-times', isOpen);
+            hamburgerIcon.classList.toggle('fa-bars', !isOpen);
+            
+            if (isOpen) {
+                loadAccountList();
+            }
+        }
+    }
+
+    /**
+     * Loads the profile image from localStorage (which now stores a URL).
+     */
+    function loadProfileImage() {
+        const savedImage = localStorage.getItem('userProfileImage');
+        if (savedImage) {
+            document.getElementById('profileImagePreview').src = savedImage;
+            document.getElementById('profileImagePreview').style.display = 'block';
+            document.getElementById('avatarText').style.display = 'none';
+            document.getElementById('drawerProfileImagePreview').src = savedImage;
+            document.getElementById('drawerProfileImagePreview').style.display = 'block';
+            document.getElementById('drawerProfileIcon').style.display = 'none'; 
+        } else {
+            document.getElementById('profileImagePreview').style.display = 'none';
+            document.getElementById('avatarText').style.display = 'block';
+            document.getElementById('drawerProfileImagePreview').style.display = 'none';
+            document.getElementById('drawerProfileIcon').style.display = 'block';
+        }
+    }
+
+    function changeStep(stepNumber) {
+        // Step 1 or 2 means session is ending or not started.
+        if (stepNumber !== 3) {
+            if (friendListListener) {
+                off(ref(db, `users/${loggedInUserEmailEncoded}/friends`), 'value', friendListListener);
+                friendListListener = null;
+            }
+            closeChat();
+            if (stepNumber === 1) {
+                emailInput.value = ''; 
+                // Clear inputs for new login/add account
+                nameInput.value = '';
+                usernameInput.value = '';
+            }
+        }
+
+        steps.forEach((step, index) => {
+            step.classList.remove('active');
+            if (index === stepNumber - 1) {
+                step.classList.add('active');
+            }
+        });
+        
+        if (stepNumber === 3) {
+            mainContainer.classList.add('full-screen');
+            document.getElementById('step3').innerHTML = ''; 
+            document.getElementById('step3').appendChild(step3Content);
+            
+            step3Content.style.display = 'flex';
+            step3Content.style.flexDirection = 'column'; 
+            step3Content.style.width = '100%';
+            step3Content.style.height = '100%';
+            
+            document.body.style.justifyContent = 'flex-start';
+            document.body.style.alignItems = 'flex-start';
+            document.body.style.backgroundColor = 'white'; 
+            
+            loadProfileImage(); 
+            loadAccountList(); // Load account list in drawer
+        } else {
+            mainContainer.classList.remove('full-screen');
+            if(step3Content.parentNode === document.getElementById('step3')) {
+                 document.body.appendChild(step3Content); 
+            }
+            step3Content.style.display = 'none';
+
+            document.body.style.justifyContent = 'center';
+            document.body.style.alignItems = 'center';
+            document.body.style.backgroundColor = 'initial'; 
+            toggleDrawer(false); 
+        }
+    }
+
+    /**
+     * Core function to change the main app content slide.
+     */
+    function navigateToSlide(slideId, title) {
+        
+        const currentSlideElement = document.getElementById(currentSlide);
+        if (currentSlideElement) {
+             currentSlideElement.classList.remove('active');
+        }
+
+        if (currentSlide === 'chatScreenSlide' && slideId !== 'chatScreenSlide') {
+            closeChat();
+        }
+        
+        const newSlideElement = document.getElementById(slideId);
+        newSlideElement.classList.add('active');
+        currentSlide = slideId;
+        
+        headerTitle.innerText = title;
+        
+        const isMainTalk = slideId === 'mainTalkSlide';
+
+        document.getElementById('hamburgerBtn').style.display = isMainTalk ? 'block' : 'none';
+        document.getElementById('backBtn').style.display = isMainTalk ? 'none' : 'block'; 
+        
+        document.getElementById('newChatFab').style.display = isMainTalk ? 'flex' : 'none'; 
+        
+        toggleDrawer(false); 
+    }
+
+    /**
+     * Saves or updates the user profile in the database and updates global state.
+     */async function saveUserProfile(email, name, username, avatarUrl) {
+    const emailEncoded = btoa(email);
+    const userData = {
+        email: email,
+        name: name,
+        username: username,
+        avatarUrl: avatarUrl // Save avatar URL to user data
+    };
+
+    try {
+        console.log("Attempting to save user profile for:", email);
+        
+        // 1. Save user data
+        await set(ref(db, `users/${emailEncoded}`), userData);
+        
+        // 2. Save username index 
+        await set(ref(db, `usernameIndex/${username.toLowerCase()}`), emailEncoded);
+        
+        // 3. Save email index
+        await set(ref(db, `emailIndex/${emailEncoded}`), emailEncoded);
+
+        console.log("Profile saved successfully to Firebase.");
+
+        // 4. Update Global State
+        loggedInUserEmailEncoded = emailEncoded;
+        loggedInUserUsername = username;
+        loggedInUserName = name;
+        currentEmail = email; // Also update currentEmail
+
+        // 5. Update UI values
+        profileEmail.value = email; 
+        profileName.value = name; 
+        profileUsername.value = username; 
+        
+        profileEmail.readOnly = true; 
+        profileName.readOnly = true; 
+        profileUsername.readOnly = true; 
+        
+        verifiedUsernameInDrawer.innerText = name;
+        verifiedEmailInDrawer.innerText = email;
+
+        // 6. Update local storage for multi-account system
+        updateStoredAccounts(email, name, emailEncoded, avatarUrl);
+        localStorage.setItem('userProfileImage', avatarUrl || '');
+        loadProfileImage();
+
+        return true;
+
+    } catch (error) {
+        console.error("❌ CRITICAL ERROR SAVING PROFILE:", error);
+        return false;
+    }
+}
+    
+    // --- Main Talk Slide Logic (Friend List) ---
+
+    /**
+     * Filters the currently rendered friend list based on a search term.
+     */
+    function filterFriendList(searchTerm) {
+        const items = friendListContainer.querySelectorAll('.friend-item');
+        const query = searchTerm.toLowerCase();
+        let visibleCount = 0;
+
+        items.forEach(item => {
+            const name = item.querySelector('.friend-name').innerText.toLowerCase();
+            const message = item.querySelector('.friend-last-message').innerText.toLowerCase();
+            
+            if (query === '' || name.includes(query) || message.includes(query)) {
+                item.style.display = 'flex';
+                visibleCount++;
+            } else {
+                item.style.display = 'none';
+            }
+        });
+
+        if (visibleCount === 0 && items.length > 0 && query !== '') {
+             noChatsMessage.innerText = 'No conversations matched your search.';
+             noChatsMessage.style.display = 'block';
+        } else if (items.length === 0) {
+             noChatsMessage.innerText = 'No friends yet. Click '+' to add friends! ';
+             noChatsMessage.style.display = 'block';
+        } else {
+             noChatsMessage.style.display = 'none';
+        }
+    }
+    
+    /**
+     * Deletes a friend from the current user's list and the chat room.
+     */
+    async function deleteFriend(friendKey) {
+        updateStatus('mainStatus', `Friend deletion pending...`, 'info');
+
+        console.log("Friend deletion initiated.");
+
+        const chatRoomId = getChatRoomId(loggedInUserEmailEncoded, friendKey);
+        
+        try {
+            // 1. Remove friend from current user's list
+            await remove(ref(db, `users/${loggedInUserEmailEncoded}/friends/${friendKey}`));
+
+            // 2. Remove current user from friend's list
+            await remove(ref(db, `users/${friendKey}/friends/${loggedInUserEmailEncoded}`));
+            
+            // 3. Delete the entire chat history for this room
+            await remove(ref(db, `chats/${chatRoomId}`));
+
+            updateStatus('mainStatus', ``, 'success');
+
+        } catch (error) {
+            console.error("Error deleting friend:", error);
+            updateStatus('mainStatus', `Failed to delete friend: ${error.message}`, 'error');
+        }
+    }
+
+
+    /**
+     * Renders the friend list from the current user's /friends data.
+     */function renderFriendList(friendsData) {
+    friendListContainer.innerHTML = '';
+
+    if (!friendsData || Object.keys(friendsData).length === 0) {
+        noChatsMessage.style.display = 'block';
+        if (noChatsMessage.parentNode !== friendListContainer) {
+            friendListContainer.appendChild(noChatsMessage);
+        }
+        return;
+    }
+    noChatsMessage.style.display = 'none';
+
+    const sortedFriendKeys = Object.keys(friendsData);
+
+    sortedFriendKeys.forEach(friendKey => {
+        const friend = friendsData[friendKey];
+
+        const friendName = friend.name || "Unknown";
+        const friendUsername = friend.username || "unknown";
+        const friendInitial = friendName.charAt(0).toUpperCase() || "?";
+
+        const color = stringToColor(friendName);
+
+        const item = document.createElement('div');
+        item.className = 'friend-item';
+        item.setAttribute('data-friend-key', friendKey);
+
+        item.innerHTML = `
+            <div style="display: flex; align-items: center;" onclick="openChat('${friendKey}', '${friendName}', '${friendUsername}')">
+                <div class="friend-avatar" style="background-color: ${color};">
+                    ${friendInitial}
+                </div>
+                <div class="friend-info">
+                    <div class="friend-name">${friendName} (${friendUsername})</div>
+                    <div class="friend-last-message">${friend.lastMessage || "No recent messages."}</div>
+                </div>
+            </div>
+            <button class="delete-friend-btn" data-friend-key="${friendKey}"><i class="fas fa-trash-alt"></i></button>
+        `;
+
+        item.querySelector('.delete-friend-btn').addEventListener('click', (e) => {
+            e.stopPropagation(); 
+            deleteFriend(friendKey);
+        });
+        
+        friendListContainer.appendChild(item);
+    });
+}
+    
+    /**
+     * Sets up a real-time listener for the friend list.
+     */
+    function loadFriendList() {
+        if (!loggedInUserEmailEncoded) {
+             console.log("Not logged in yet, skipping friend list load.");
+             return;
+        }
+
+        if (friendListListener) {
+            off(ref(db, `users/${loggedInUserEmailEncoded}/friends`), 'value', friendListListener);
+        }
+
+        const friendsRef = ref(db, `users/${loggedInUserEmailEncoded}/friends`);
+        
+        friendListListener = onValue(friendsRef, (snapshot) => {
+            const friendsData = snapshot.val();
+            renderFriendList(friendsData);
+            updateStatus('mainStatus', ``, 'success');
+        }, (error) => {
+            console.error("Error loading friend list:", error);
+            updateStatus('mainStatus', `Error loading friends: ${error.message}`, 'error');
+        });
+    }
+
+    // --- Chat Screen Logic ---
+
+    /**
+     * Renders an individual message bubble.
+     */
+    function renderMessage(senderKey, messageText, timestamp) {
+        const isSent = senderKey === loggedInUserEmailEncoded;
+        const bubble = document.createElement('div');
+        bubble.className = `message-bubble ${isSent ? 'sent' : 'received'}`;
+        
+        const time = formatTimestamp(timestamp);
+        
+        bubble.innerHTML = `
+            ${messageText}
+            <span class="message-timestamp">${time}</span>
+        `;
+        messageArea.appendChild(bubble);
+    }
+    
+    /**
+     * Scrolls the message area to the bottom.
+     */
+    function scrollToBottom() {
+        messageArea.scrollTop = messageArea.scrollHeight;
+    }
+    
+    /**
+     * Sets up the real-time message listener for the current chat room.
+     */
+    function listenForMessages(chatRoomId) {
+        if (messageListener) {
+            off(ref(db, `chats/${chatRoomId}`), 'value', messageListener);
+        }
+        
+        const chatRef = ref(db, `chats/${chatRoomId}`);
+        messageArea.innerHTML = '';
+
+        messageListener = onValue(chatRef, (snapshot) => {
+            const messages = snapshot.val();
+            messageArea.innerHTML = ''; 
+            
+            if (messages) {
+                // Renders messages in order
+                Object.values(messages).forEach(msg => {
+                    renderMessage(msg.sender, msg.text, msg.timestamp);
+                });
+            }
+            scrollToBottom();
+        }, (error) => {
+            console.error("Error loading messages:", error);
+        });
+    }
+
+    /**
+     * Opens the chat screen for a specific friend.
+     */
+    function openChat(friendKey, friendName) {
+        currentChatFriendEncoded = friendKey;
+        const chatRoomId = getChatRoomId(loggedInUserEmailEncoded, friendKey);
+        
+        // Use navigateToSlide to handle the transition logic correctly
+        navigateToSlide('chatScreenSlide', friendName);
+        
+        listenForMessages(chatRoomId);
+    }
+
+    /**
+     * Closes the current chat and cleans up the listener.
+     */
+    function closeChat() {
+        if (currentChatFriendEncoded && messageListener) {
+            off(ref(db, `chats/${getChatRoomId(loggedInUserEmailEncoded, currentChatFriendEncoded)}`), 'value', messageListener);
+            messageListener = null;
+        }
+        currentChatFriendEncoded = null;
+        messageInput.value = '';
+        messageArea.innerHTML = '';
+        // Item 4: Ensure button is hidden when closing chat
+        sendMessageBtn.style.display = 'none';
+        chatInputBar.classList.remove('button-visible');
+    }
+
+    /**
+     * Sends a message to the current chat room.
+     */
+    async function sendMessage() {
+        const text = messageInput.value.trim();
+        if (!text || !currentChatFriendEncoded) return;
+
+        const chatRoomId = getChatRoomId(loggedInUserEmailEncoded, currentChatFriendEncoded);
+        const newMessageRef = push(ref(db, `chats/${chatRoomId}`));
+
+        const messageData = {
+            sender: loggedInUserEmailEncoded,
+            text: text,
+            timestamp: Date.now()
+        };
+
+        try {
+            await set(newMessageRef, messageData);
+            
+            // Message Update for friend list
+            const friendRef = ref(db, `users/${loggedInUserEmailEncoded}/friends/${currentChatFriendEncoded}/lastMessage`);
+            await set(friendRef, text);
+
+            const userRef = ref(db, `users/${currentChatFriendEncoded}/friends/${loggedInUserEmailEncoded}/lastMessage`);
+            await set(userRef, text);
+
+            
+            messageInput.value = '';
+            // Item 4: Ensure button is hidden after sending
+            sendMessageBtn.style.display = 'none';
+            chatInputBar.classList.remove('button-visible');
+            
+        } catch (error) {
+            console.error("Error sending message:", error);
+        }
+    }
+
+
+    // --- OTP Countdown Logic ---
+    function startCountdown() {
+        let timeLeft = OTP_EXPIRY_TIME_MS / 1000;
+        resendOtpBtn.disabled = true;
+        countdownDisplay.className = 'info';
+
+        clearInterval(countdownInterval);
+        countdownInterval = setInterval(() => {
+            timeLeft--;
+            countdownDisplay.innerText = `Time remaining: ${timeLeft}s`;
+
+            if (timeLeft <= 0) {
+                clearInterval(countdownInterval);
+                countdownDisplay.innerText = 'OTP Expired.';
+                countdownDisplay.className = 'error';
+                resendOtpBtn.disabled = false;
+            }
+        }, 1000);
+    }
+
+    // --- Event Listeners (Setup and Bindings) ---
+    
+    function isValidEmail(email) {
+        const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        return re.test(String(email).toLowerCase());
+    }
+
+    // Enforce English letters only for Name Input
+    nameInput.addEventListener('input', function(e) {
+        const originalValue = this.value;
+        const cleanedValue = originalValue.replace(/[^a-zA-Z\s]/g, '');
+        
+        if (originalValue !== cleanedValue) {
+            this.value = cleanedValue;
+        }
+    });
+
+    // Enforce valid username characters and lowercase
+    usernameInput.addEventListener('input', function(e) {
+        let value = this.value;
+        
+        const cleanedValue = value.replace(/[^a-zA-Z0-9_.]/g, '').toLowerCase(); 
+        this.value = cleanedValue;
+    });
+
+
+    // Step 1: Send OTP 
+    sendOtpBtn.addEventListener("click", async function() {
+        const email = emailInput.value.trim();
+        const name = nameInput.value.trim(); 
+        let rawUsername = usernameInput.value.trim(); 
+
+        if (!name) { 
+             updateStatus("status1", "⚠️ Please enter your Name", 'error');
+             return;
+        }
+        
+        if (rawUsername.length === 0) { 
+             updateStatus("status1", "⚠️ Please enter a valid username", 'error');
+             return;
+        }
+
+        const finalUsername = '@' + rawUsername;
+        
+        if(!isValidEmail(email)){
+            updateStatus("status1", "⚠️ Please enter a valid email address", 'error');
+            return;
+        }
+
+        // NEW: Check if this email is already a stored account and not adding new one
+        const accounts = getStoredAccounts();
+        const emailEncodedCheck = btoa(email);
+        const isExistingAccount = accounts.some(acc => acc.emailEncoded === emailEncodedCheck);
+
+        if (isExistingAccount && isAddingNewAccount) {
+            updateStatus("status1", "⚠️ This account already exists! Switch to it using the drawer.", 'error');
+            this.disabled = false;
+            return;
+        }
+
+        if (isExistingAccount && !isAddingNewAccount) {
+             // Treat existing account login as a switch, but still verify OTP for security/active check
+             // Let the OTP flow complete.
+        }
+
+        currentEmail = email;
+        this.disabled = true;
+        updateStatus("status1", "Sending OTP...", 'info');
+
+        const otp = Math.floor(100000 + Math.random() * 900000);
+        const emailEncoded = btoa(email); 
+
+        const params = { to_email: email, otp_code: otp };
+
+        let statusMessage = "OTP sent successfully! Enter the code below. ✅";
+        let statusType = 'success';
+
+        try {
+            await emailjs.send(SERVICE_ID, TEMPLATE_ID, params);
+            console.log("EmailJS: OTP email sent successfully.");
+        } catch(error) {
+            console.error("OTP Send Failure (EmailJS):", error.text || error.message || 'Unknown EmailJS error. Check API keys.');
+            
+            console.warn(`!!! DEBUG MODE: EmailJS failed. Use this OTP to proceed: ${otp} !!!`);
+            statusMessage = `Email service failed. For testing, please use the code: ${otp} (in console). ⚠️`;
+            statusType = 'error';
+        }
+        
+        // 1. Save OTP to Firebase 
+        try {
+            await set(ref(db, 'otp/' + emailEncoded), {
+                otp: otp,
+                timestamp: Date.now()
+            });
+        } catch (dbError) {
+            console.error("CRITICAL: Failed to save OTP to Database:", dbError);
+            updateStatus("status1", `CRITICAL DB ERROR saving OTP. Check Firebase rules/config. ❌`, 'error');
+            this.disabled = false;
+            return; 
+        }
+
+        // 2. Update UI and proceed to Step 2
+        document.getElementById('displayEmail').innerText = currentEmail;
+        updateStatus("status2", statusMessage, statusType === 'success' ? 'success' : 'info'); 
+        
+        // Set Profile Info with Name and Username from inputs (will be used in step 2)
+        profileEmail.value = currentEmail; 
+        profileName.value = name; 
+        profileUsername.value = finalUsername; 
+        
+        // Set all to readonly
+        profileEmail.readOnly = true; 
+        profileName.readOnly = true; 
+        profileUsername.readOnly = true; 
+        
+        verifiedUsernameInDrawer.innerText = name;
+        verifiedEmailInDrawer.innerText = currentEmail;
+
+        otpInput.value = '';
+        changeStep(2);
+        startCountdown();
+        this.disabled = false;
+    });
+
+    // Step 2: Verify OTP
+    verifyOtpBtn.addEventListener("click", async function() {
+        const enteredOtp = otpInput.value.trim();
+        if(!currentEmail || !enteredOtp){
+            updateStatus("status2", "⚠️ Please enter the OTP!", 'error');
+            return;
+        }
+        
+        this.disabled = true;
+        updateStatus("status2", "Verifying...", 'info');
+        const emailEncoded = btoa(currentEmail);
+        
+        try {
+            const snapshot = await get(ref(db, 'otp/' + emailEncoded));
+
+            if(snapshot.exists()){
+                const data = snapshot.val();
+                const currentTime = Date.now();
+                
+                if(currentTime - data.timestamp > OTP_EXPIRY_TIME_MS) {
+                     updateStatus("status2", "OTP Expired. Please request a new one. ⏳", 'error');
+                     await remove(ref(db, 'otp/' + emailEncoded));
+                     resendOtpBtn.disabled = false;
+                     clearInterval(countdownInterval);
+                     return;
+                }
+
+                if(data.otp == enteredOtp){
+                    // OTP is verified
+                    await remove(ref(db, 'otp/' + emailEncoded));
+                    clearInterval(countdownInterval);
+                    
+                    // For multi-account, use the currently set avatar in local storage or default
+                    const currentAvatarUrl = localStorage.getItem('userProfileImage') || '';
+
+                    const profileSaveSuccess = await saveUserProfile(
+                        profileEmail.value, 
+                        profileName.value, 
+                        profileUsername.value,
+                        currentAvatarUrl
+                    );
+                    
+                    if (profileSaveSuccess) {
+                        updateStatus("status2", "OTP Verified & Profile Saved! 🎉", 'success');
+                        
+                        // NEW: Reset flag after successful login
+                        isAddingNewAccount = false; 
+                        
+                        changeStep(3);
+                        navigateToSlide('mainTalkSlide', 'MyanmarTalk'); 
+                        loadFriendList(); 
+                    } else {
+                          updateStatus("status2", "Login failed: Could not save profile. Check Console for details. ❌", 'error');
+                    }
+                } else {
+                    updateStatus("status2", "Incorrect OTP. Please try again. ❌", 'error');
+                }
+            } else {
+                updateStatus("status2", "No active OTP found. Try 'Resend OTP' or check email. ❌", 'error');
+            }
+        } catch(e) {
+              updateStatus("status2", `Verification Error: ${e.message}`, 'error');
+        } finally {
+              this.disabled = false;
+        }
+    });
+
+    // Resend OTP Button
+    resendOtpBtn.addEventListener("click", async function() {
+        if (!currentEmail) {
+            updateStatus("status2", "Please return to Step 1 and enter your email.", 'error');
+            return;
+        }
+
+        this.disabled = true;
+        updateStatus("status2", "Resending OTP...", 'info');
+
+        const email = currentEmail;
+        const otp = Math.floor(100000 + Math.random() * 900000);
+        const emailEncoded = btoa(email); 
+
+        let statusMessage = "OTP resent successfully! ✅";
+        let statusType = 'success';
+        const params = { to_email: email, otp_code: otp };
+
+        try {
+            await emailjs.send(SERVICE_ID, TEMPLATE_ID, params);
+        } catch(error) {
+            console.error("OTP Resend Failure (EmailJS):", error.text || error.message || 'Unknown EmailJS error. Check API keys.');
+            
+            console.warn(`!!! DEBUG MODE: EmailJS failed on resend. Use this OTP to proceed: ${otp} !!!`);
+            statusMessage = `Email service failed. For testing, please use the code: ${otp} (in console). ⚠️`;
+            statusType = 'error';
+        }
+
+        // Save new OTP to Firebase
+        try {
+            await set(ref(db, 'otp/' + emailEncoded), {
+                otp: otp,
+                timestamp: Date.now()
+            });
+        } catch (dbError) {
+             console.error("CRITICAL: Failed to save OTP to Database on resend:", dbError);
+             updateStatus("status2", `CRITICAL DB ERROR saving OTP. Check Firebase config. ❌`, 'error');
+             this.disabled = false;
+             return; 
+        }
+        
+        updateStatus("status2", statusMessage, statusType === 'success' ? 'success' : 'info');
+        startCountdown();
+        this.disabled = false;
+    });
+
+    // Back Button Functionality
+    backBtn.addEventListener('click', () => {
+        if (currentSlide !== 'mainTalkSlide') {
+            navigateToSlide('mainTalkSlide', 'MyanmarTalk');
+        }
+    });
+
+
+    // Navigation Drawer Toggle
+    document.getElementById('hamburgerBtn').addEventListener('click', (e) => {
+        e.stopPropagation(); 
+        toggleDrawer();
+    });
+
+    // Close Drawer on Overlay Click
+    document.getElementById('drawerOverlay').addEventListener('click', () => {
+        toggleDrawer(false);
+    });
+    
+    // NEW: Account Toggle Button Listener (for show/hide other accounts)
+    accountToggleBtn.addEventListener('click', toggleAccountList);
+
+    // NEW: Add Account Button Listener (for starting new login process)
+    addAccountBtn.addEventListener('click', () => {
+        isAddingNewAccount = true;
+        
+        // Temporarily clear local storage avatar to allow new user to choose
+        localStorage.removeItem('userProfileImage'); 
+        
+        // Navigate back to Step 1 login screen
+        changeStep(1); 
+        toggleDrawer(false);
+        updateStatus('status1', 'Enter details for the new account', 'info');
+    });
+
+    // ------------------------------------------------------------------
+    // Avatar Choice Modal Logic (Replaced File Input)
+    // ------------------------------------------------------------------
+
+    // 1. Open Modal when clicking the avatar
+    profileAvatar.addEventListener('click', (e) => {
+        e.preventDefault(); 
+        avatarChoiceOverlay.style.display = 'block';
+    });
+
+    // 2. Close Modal
+    closeAvatarModalBtn.addEventListener('click', () => {
+        avatarChoiceOverlay.style.display = 'none';
+    });
+
+    // 3. Handle Avatar Selection
+    document.querySelectorAll('.avatar-choice-item').forEach(item => {
+        item.addEventListener('click', () => {
+            const type = item.getAttribute('data-avatar-type');
+            const url = type === 'boy' ? BOY_AVATAR_URL : GIRL_AVATAR_URL;
+            
+            // Save the chosen image URL to localStorage
+            localStorage.setItem('userProfileImage', url);
+            loadProfileImage();
+            
+            // NEW: If logged in, update the profile in Firebase and stored accounts
+            if (loggedInUserEmailEncoded) {
+                // Update Firebase and local account list with new avatar URL
+                const userData = getStoredAccounts().find(acc => acc.emailEncoded === loggedInUserEmailEncoded);
+                if (userData) {
+                    saveUserProfile(userData.email, userData.name, userData.username, url);
+                    updateStatus('', 'success');
+                }
+            }
+
+            avatarChoiceOverlay.style.display = 'none';
+        });
+    });
+
+    // ------------------------------------------------------------------
+
+
+    // My Profile Button Click
+    myProfileBtn.addEventListener('click', () => {
+        navigateToSlide('myProfileSlide', 'My profile ');
+    });
+    
+    // Setting Button Click
+    settingBtn.addEventListener('click', () => {
+        navigateToSlide('settingsSlide', 'Settings');
+    });
+
+    // Theme Toggle Button Click
+    themeToggleBtn.addEventListener('click', toggleTheme);
+
+    // MODIFIED: Contact Button Click to copy phone number
+    contactBtn.addEventListener('click', () => {
+        const phoneNumber = '+959754710468';
+        const copied = copyToClipboard(phoneNumber);
+        if (copied) {
+            updateStatus('mainStatus', ``, 'success');
+        } else {
+             updateStatus('mainStatus', 'Failed to copy phone number.', 'error');
+        }
+    });
+
+    // MODIFIED: Share Button Click to copy Facebook URL
+    shareBtn.addEventListener('click', () => {
+        const facebookShareUrl = 'https://www.facebook.com/share/1Eizi4SnDw/';
+        const copied = copyToClipboard(facebookShareUrl);
+        if (copied) {
+            updateStatus('mainStatus', '', 'success');
+        } else {
+             updateStatus('mainStatus', 'Failed to copy share link.', 'error');
+        }
+    });
+    
+    // Profile Copy Button Listeners
+    copyUsernameBtn.addEventListener('click', () => {
+        const usernameText = profileUsername.value;
+        if (usernameText) {
+             const copied = copyToClipboard(usernameText);
+             if (copied) {
+                updateStatus('profileStatus', `@Username copied: ${usernameText}!`, 'success');
+             } else {
+                updateStatus('profileStatus', 'Failed to copy username. Please copy manually.', 'error');
+             }
+        }
+    });
+    copyNameBtn.addEventListener('click', () => {
+        const nameText = profileName.value;
+        if (nameText) {
+            const copied = copyToClipboard(nameText);
+            if (copied) {
+                updateStatus('profileStatus', `Name copied: ${nameText}!`, 'success');
+            } else {
+                updateStatus('profileStatus', 'Failed to copy name. Please copy manually.', 'error');
+            }
+        }
+    });
+    copyEmailBtn.addEventListener('click', () => {
+        const emailText = profileEmail.value;
+        if (emailText) {
+            const copied = copyToClipboard(emailText);
+            if (copied) {
+                updateStatus('profileStatus', `Email copied: ${emailText}!`, 'success');
+            } else {
+                updateStatus('profileStatus', 'Failed to copy email. Please copy manually.', 'error');
+            }
+        }
+    });
+
+
+    // FAB Click -> Add Friends Slide
+    newChatFab.addEventListener('click', () => {
+        navigateToSlide('addFriendsSlide', 'Add Friends '); 
+        searchResult.style.display = 'none'; 
+        notFoundResult.style.display = 'none';
+        searchStatus.innerText = '';
+        searchUsernameInput.value = '';
+        searchEmailInput.value = '';
+    });
+
+    // Add Friends Search Logic
+    findUsernameBtn.addEventListener('click', () => {
+        handleSearch(searchUsernameInput.value, 'username');
+    });
+
+    findEmailBtn.addEventListener('click', () => {
+        handleSearch(searchEmailInput.value, 'email');
+    });
+    
+    async function handleSearch(query, type) {
+        
+        searchResult.style.display = 'none';
+        notFoundResult.style.display = 'none';
+        friendProfileData = null; 
+        
+        if (!query) {
+              updateStatus('searchStatus', `⚠️ Please enter a search query.`, 'error');
+              return;
+        }
+        
+        updateStatus('searchStatus', `Searching for user...`, 'info');
+        
+        let path, normalizedQuery;
+
+        if (type === 'username') {
+            const rawQuery = query.toLowerCase().startsWith('@') ? query.substring(1) : query;
+            normalizedQuery = `@${rawQuery}`;
+            path = `usernameIndex/${normalizedQuery}`;
+        } else { 
+            normalizedQuery = btoa(query.toLowerCase()); 
+            path = `emailIndex/${normalizedQuery}`;
+        }
+
+        try {
+            const indexSnapshot = await get(ref(db, path));
+            
+            if (!indexSnapshot.exists()) {
+                 updateStatus('searchStatus', `Not found. ❌`, 'error');
+                 notFoundResult.style.display = 'block';
+                 notFoundResult.querySelector('p').innerText = "⚠️ Not Found";
+                 return;
+            }
+
+            const foundUserEmailEncoded = indexSnapshot.val();
+            
+            if (foundUserEmailEncoded === loggedInUserEmailEncoded) {
+                updateStatus('searchStatus', `You cannot add yourself!`, 'error');
+                notFoundResult.style.display = 'block';
+                notFoundResult.querySelector('p').innerText = "⚠️ You cannot add yourself!";
+                return;
+            }
+
+            const userSnapshot = await get(ref(db, `users/${foundUserEmailEncoded}`));
+            
+            if (userSnapshot.exists()) {
+                const userData = userSnapshot.val();
+                friendProfileData = userData; 
+                
+                foundUsernameDisplay.innerText = userData.username;
+                foundName.innerText = userData.name;
+                foundEmailDisplay.innerText = userData.email;
+                
+                updateStatus('searchStatus', `User found! ✅`, 'success');
+                searchResult.style.display = 'block';
+            } else {
+                updateStatus('searchStatus', `Profile not found for this index ID.`, 'error');
+                notFoundResult.style.display = 'block';
+            }
+
+        } catch (error) {
+            updateStatus('searchStatus', `Search failed: ${error.message}`, 'error');
+            console.error("Search error:", error);
+        }
+    }
+
+    // Add Friend Button
+    addFriendBtn.addEventListener('click', async () => {
+        if (!friendProfileData || !loggedInUserEmailEncoded) {
+            updateStatus('searchStatus', 'No user selected to add.', 'error');
+            return;
+        }
+
+        const friendEmailEncoded = btoa(friendProfileData.email);
+        
+        const friendData = {
+            name: friendProfileData.name,
+            username: friendProfileData.username,
+            email: friendProfileData.email,
+            addedAt: Date.now(),
+            lastMessage: 'Say hello!',
+            unread: 0 
+        };
+
+        try {
+            // 1. Add friend to current user's list
+            await set(ref(db, `users/${loggedInUserEmailEncoded}/friends/${friendEmailEncoded}`), friendData);
+            
+            // 2. Add current user to friend's list
+            const currentUserData = {
+                 name: loggedInUserName,
+                 username: loggedInUserUsername,
+                 email: currentEmail,
+                 addedAt: Date.now(),
+                 lastMessage: 'You were added as a friend.',
+                 unread: 1 
+            };
+            await set(ref(db, `users/${friendEmailEncoded}/friends/${loggedInUserEmailEncoded}`), currentUserData);
+
+            updateStatus('searchStatus', `Successfully added ${friendProfileData.name} as friend! ✅`, 'success');
+            
+            loadFriendList(); 
+            
+            setTimeout(() => {
+                navigateToSlide('mainTalkSlide', 'MyanmarTalk');
+            }, 1500);
+
+        } catch (error) {
+            updateStatus('searchStatus', `Failed to add friend: ${error.message}`, 'error');
+            console.error("Add Friend error:", error);
+        }
+
+    });
+    
+    // Item 4: Send Message Button Visibility Listener
+    sendMessageBtn.addEventListener('click', sendMessage);
+    messageInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            sendMessage();
+        }
+    });
+    messageInput.addEventListener('input', () => { 
+        const text = messageInput.value.trim();
+        if (text.length > 0) {
+            sendMessageBtn.style.display = 'flex'; // Show button
+            chatInputBar.classList.add('button-visible');
+        } else {
+            sendMessageBtn.style.display = 'none'; // Hide button
+            chatInputBar.classList.remove('button-visible');
+        }
+    });
+
+
+    // Step 3: Log Out
+    logoutBtn.addEventListener('click', () => {
+        // 1. Remove ONLY the current account from the stored list
+        removeStoredAccount(loggedInUserEmailEncoded);
+
+        const remainingAccounts = getStoredAccounts();
+
+        if (remainingAccounts.length > 0) {
+            // 2. If other accounts exist, switch to the most recent one
+            const nextAccount = remainingAccounts.sort((a, b) => b.lastActive - a.lastActive)[0];
+            updateStatus("status1", `Logged out of ${loggedInUserName}. Switching to ${nextAccount.name}.`, 'info');
+            switchAccount(nextAccount.emailEncoded);
+        } else {
+            // 3. If no other accounts, fully log out and go to Step 1
+            currentEmail = '';
+            loggedInUserEmailEncoded = '';
+            loggedInUserUsername = '';
+            loggedInUserName = '';
+            localStorage.removeItem('userProfileImage'); // Clear image storage when no accounts remain
+            
+            updateStatus("status1", "Logged out successfully. Please log in again. 👋", 'info');
+            if (friendListListener) {
+                off(ref(db, `users/${loggedInUserEmailEncoded}/friends`), 'value', friendListListener);
+                friendListListener = null;
+            }
+            // Navigate back to login page
+            changeStep(1); 
+        }
+    });
+
+    // Make deleteFriend globally accessible for the renderFriendList to use
+    window.deleteFriend = deleteFriend;
+    window.openChat = openChat; 
+
+async function initializeApp() {
+    loadTheme(); 
+    checkConnectionStatus();
+
+    // Internet status listener
+    window.addEventListener('online', checkConnectionStatus);
+    window.addEventListener('offline', checkConnectionStatus);
+
+    // Run auto-login in background
+    const autoLoggedIn = await checkAutoLogin();
+    
+    // Show the container only after the auto-login check is complete
+    mainContainer.style.visibility = 'visible';
+
+    if (!autoLoggedIn) {
+        // Not logged in → go to login screen (Step 1 is default active)
+        changeStep(1);
+    } else {
+        // Logged in → show main slide
+        changeStep(3);
+        navigateToSlide('mainTalkSlide', 'MyanmarTalk'); 
+        loadFriendList();
+    }
+}
+
+// Call initialize
+document.addEventListener('DOMContentLoaded', initializeApp);
+
+
+</script>
+</body>
+</html>
